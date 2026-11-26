@@ -3,150 +3,187 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>StopExtremism — Регистрация</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .container {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            max-width: 500px;
-            width: 100%;
-            padding: 40px;
-        }
-        h1 {
-            color: #333;
-            margin-bottom: 10px;
-            font-size: 28px;
-        }
-        .subtitle {
-            color: #666;
-            margin-bottom: 30px;
-            font-size: 14px;
-        }
-        .warning {
-            background: #fff3cd;
-            border-left: 4px solid #ffc107;
-            padding: 15px;
-            margin-bottom: 25px;
-            border-radius: 5px;
-            font-size: 13px;
-            color: #856404;
-        }
-        .form-group {
-            margin-bottom: 20px;
-        }
-        label {
-            display: block;
-            margin-bottom: 8px;
-            color: #333;
-            font-weight: 500;
-            font-size: 14px;
-        }
-        input {
-            width: 100%;
-            padding: 12px 15px;
-            border: 2px solid #e0e0e0;
-            border-radius: 8px;
-            font-size: 15px;
-            transition: border-color 0.3s;
-        }
-        input:focus {
-            outline: none;
-            border-color: #667eea;
-        }
-        button {
-            width: 100%;
-            padding: 15px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
-        }
-        .help-text {
-            font-size: 12px;
-            color: #666;
-            margin-top: 5px;
-        }
-        .help-link {
-            color: #667eea;
-            text-decoration: none;
-        }
-        .help-link:hover {
-            text-decoration: underline;
-        }
-        .bot-info {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 25px;
-            text-align: center;
-        }
-        .bot-name {
-            font-size: 18px;
-            font-weight: 600;
-            color: #667eea;
-        }
-    </style>
+    <title>Регистрация — StopExtremism</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <div class="container">
-        <h1>🚨 StopExtremism</h1>
-        <p class="subtitle">Система мониторинга запрещённых Telegram-ресурсов</p>
-        
-        <div class="bot-info">
-            <div>Ваш бот:</div>
-            <div class="bot-name">@{{ bot_name }}</div>
+<div class="page-wrap">
+
+    <div class="card">
+        <h1>🛡 Регистрация в StopExtremism</h1>
+        <p class="subtitle">Подключение займёт 5–10 минут. Следуйте шагам ниже — всё расписано максимально просто.</p>
+
+        <div class="bot-badge">
+            <div style="font-size:13px;color:#666;margin-bottom:6px;">Ваш бот в Telegram:</div>
+            <a href="{{ bot_url }}" target="_blank">@{{ bot_name }}</a>
         </div>
 
-        <div class="warning">
-            ⚠️ <strong>Внимание!</strong> Для работы системы требуется авторизация через Telegram API. 
-            Ваши данные будут зашифрованы и использованы только для проверки подписок.
+        <div class="steps-bar">
+            <div class="step-pill active">1. ID</div>
+            <div class="step-pill">2. API</div>
+            <div class="step-pill">3. Форма</div>
+            <div class="step-pill">4. Код</div>
+            <div class="step-pill">5. Готово</div>
         </div>
 
-        <form action="/setup" method="POST">
-            <div class="form-group">
-                <label for="user_id">Ваш Telegram User ID</label>
-                <input type="number" id="user_id" name="user_id" required placeholder="123456789">
-                <div class="help-text">Узнать ID: напишите боту <a href="https://t.me/userinfobot" class="help-link" target="_blank">@userinfobot</a></div>
-            </div>
-
-            <div class="form-group">
-                <label for="api_id">API ID</label>
-                <input type="number" id="api_id" name="api_id" required placeholder="12345678">
-                <div class="help-text">Получите на <a href="https://my.telegram.org" class="help-link" target="_blank">my.telegram.org</a></div>
-            </div>
-
-            <div class="form-group">
-                <label for="api_hash">API Hash</label>
-                <input type="text" id="api_hash" name="api_hash" required placeholder="abcdef1234567890">
-            </div>
-
-            <div class="form-group">
-                <label for="phone">Номер телефона</label>
-                <input type="tel" id="phone" name="phone" required placeholder="+375291234567">
-                <div class="help-text">Формат: +375291234567</div>
-            </div>
-
-            <button type="submit">🚀 Подключиться к системе</button>
-        </form>
+        <div class="warn">
+            <strong>Зачем это нужно?</strong> Бот проверяет ваши подписки на запрещённые каналы РБ и предупреждает вас.
+            Для проверки Telegram требует безопасное подключение через официальный API — как при входе в Telegram Web.
+        </div>
     </div>
+
+    <div class="card">
+        <h2>📖 Сначала прочитайте — потом заполняйте форму</h2>
+
+        <details class="guide-step" open>
+            <summary>Шаг 1. Узнать свой Telegram ID (число)</summary>
+            <div class="step-body">
+                <p><strong>Telegram ID</strong> — это ваш уникальный номер в Telegram (только цифры).</p>
+                <ol>
+                    <li>Откройте Telegram на телефоне или компьютере.</li>
+                    <li>В поиске найдите бота <a href="https://t.me/userinfobot" target="_blank"><strong>@userinfobot</strong></a> (официальный, с синей галочкой).</li>
+                    <li>Нажмите <strong>Запустить</strong> или напишите <code>/start</code>.</li>
+                    <li>Бот пришлёт сообщение — найдите строку <strong>Id:</strong> и скопируйте число.<br>
+                        Пример: <code>Id: 123456789</code> → копируете <code>123456789</code></li>
+                </ol>
+                <div class="tip">
+                    💡 Это число нужно вставить в поле «Telegram ID» в форме ниже.
+                    {% if prefill_user_id %}
+                    <br><strong>Мы уже подставили ваш ID из бота — проверьте, что он верный.</strong>
+                    {% endif %}
+                </div>
+            </div>
+        </details>
+
+        <details class="guide-step">
+            <summary>Шаг 2. Получить API ID и API Hash на my.telegram.org</summary>
+            <div class="step-body">
+                <p>Это <strong>официальный сайт Telegram</strong> для разработчиков. Регистрация бесплатная.</p>
+                <ol>
+                    <li>Откройте в браузере: <a href="https://my.telegram.org" target="_blank"><strong>https://my.telegram.org</strong></a></li>
+                    <li>Введите <strong>номер телефона</strong> (тот же, что в Telegram), формат: <code>+375291234567</code></li>
+                    <li>В Telegram придёт <strong>код</strong> — введите его на сайте.</li>
+                    <li>Нажмите <strong>API development tools</strong> (или «Инструменты API»).</li>
+                    <li>Заполните форму создания приложения (можно любые данные):
+                        <ul>
+                            <li><strong>App title:</strong> StopExtremism</li>
+                            <li><strong>Short name:</strong> stopext (латиница, без пробелов)</li>
+                            <li><strong>Platform:</strong> Desktop</li>
+                        </ul>
+                    </li>
+                    <li>Нажмите <strong>Create application</strong>.</li>
+                    <li>На экране появятся:
+                        <ul>
+                            <li><strong>App api_id</strong> — это <strong>API ID</strong> (число, например <code>12345678</code>)</li>
+                            <li><strong>App api_hash</strong> — это <strong>API Hash</strong> (длинная строка букв и цифр)</li>
+                        </ul>
+                    </li>
+                </ol>
+                <div class="warn">
+                    ⚠️ <strong>Никому не показывайте API Hash</strong> — кроме этой формы регистрации.
+                    Не отправляйте его в чаты и не публикуйте в интернете.
+                </div>
+            </div>
+        </details>
+
+        <details class="guide-step">
+            <summary>Шаг 3. Заполнить форму ниже и нажать «Подключиться»</summary>
+            <div class="step-body">
+                <ol>
+                    <li>Вставьте скопированный <strong>Telegram ID</strong>.</li>
+                    <li>Вставьте <strong>API ID</strong> и <strong>API Hash</strong> с my.telegram.org.</li>
+                    <li>Укажите <strong>номер телефона</strong> — обязательно с «+» и кодом страны.</li>
+                    <li>Нажмите зелёную кнопку <strong>«Подключиться к системе»</strong>.</li>
+                </ol>
+            </div>
+        </details>
+
+        <details class="guide-step">
+            <summary>Шаг 4. Ввести код из Telegram (если попросит)</summary>
+            <div class="step-body">
+                <p>После отправки формы может открыться страница с полем «Код подтверждения».</p>
+                <ol>
+                    <li>Откройте Telegram — вам придёт сообщение от <strong>Telegram</strong> с кодом (5 цифр).</li>
+                    <li>Введите код на сайте и нажмите <strong>Подтвердить</strong>.</li>
+                    <li>Если включён облачный пароль (2FA) — введите его на следующем экране.</li>
+                </ol>
+                <div class="tip">💡 Код приходит не от нашего бота, а от официального Telegram — это нормально.</div>
+            </div>
+        </details>
+
+        <details class="guide-step">
+            <summary>Шаг 5. Готово — вернитесь в бота</summary>
+            <div class="step-body">
+                <p>После успешной регистрации вы увидите страницу «Успешно подключено».</p>
+                <p>Вернитесь в бота <a href="{{ bot_url }}">@{{ bot_name }}</a> и нажмите <strong>/start</strong> — статус станет «Зарегистрирован».</p>
+            </div>
+        </details>
+    </div>
+
+    <div class="card">
+        <h2>📝 Форма регистрации</h2>
+
+        {% if reg_error %}
+        <div class="warn">
+            Форма откроется только по ссылке из бота. Откройте
+            <a href="{{ bot_url }}">@{{ bot_name }}</a>, нажмите <strong>/start</strong>
+            и используйте кнопку «Начать регистрацию».
+        </div>
+        {% endif %}
+
+        <form action="/setup" method="POST" id="reg-form">
+            <input type="hidden" name="t" value="{{ reg_token }}">
+            <div class="form-group">
+                <label for="user_id">1. Ваш Telegram ID</label>
+                <input type="number" id="user_id" name="user_id" readonly
+                       placeholder="Открывается из бота"
+                       value="{{ prefill_user_id }}"
+                       class="{% if prefill_user_id %}prefilled{% endif %}">
+                <div class="field-hint">
+                    Подставляется из бота. Как проверить: <a href="https://t.me/userinfobot" target="_blank">@userinfobot</a> → /start → строка <strong>Id</strong>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="api_id">2. API ID</label>
+                <input type="number" id="api_id" name="api_id" required placeholder="12345678">
+                <div class="field-hint">
+                    Сайт <a href="https://my.telegram.org" target="_blank">my.telegram.org</a> → API development tools → <strong>App api_id</strong>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="api_hash">3. API Hash</label>
+                <input type="text" id="api_hash" name="api_hash" required
+                       placeholder="abcdef1234567890abcdef1234567890"
+                       autocomplete="off">
+                <div class="field-hint">
+                    Там же на my.telegram.org → строка <strong>App api_hash</strong> (32 символа)
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="phone">4. Номер телефона</label>
+                <input type="tel" id="phone" name="phone" required placeholder="+375291234567">
+                <div class="field-hint">
+                    Как в Telegram: <code>+</code> код страны и номер. Примеры: <code>+375291234567</code>, <code>+79001234567</code>
+                </div>
+            </div>
+
+            <div class="ok">
+                🔒 Данные шифруются. Используются только для проверки подписок — бот не пишет от вашего имени в чаты.
+            </div>
+
+            <button type="submit" class="btn" {% if reg_error %}disabled{% endif %}>🚀 Подключиться к системе</button>
+        </form>
+
+        <div class="footer-links">
+            <a href="{{ bot_url }}">← Вернуться в бота @{{ bot_name }}</a>
+            &nbsp;·&nbsp;
+            <a href="/admin/">Панель управления</a>
+        </div>
+    </div>
+
+</div>
 </body>
 </html>

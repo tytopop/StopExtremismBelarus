@@ -23,6 +23,9 @@ async def update_banned_cache():
                     f.write(r + '\n')
             monitor_logger.info(f"✅ Обновлён кэш: {len(banned_cache)} ресурсов")
             monitor_logger.info(f"💾 Сохранено в {CACHE_FILE}")
+            from core.subscription_monitor import monitor_all_users_once
+            monitor_logger.info("🔍 Запуск проверки всех пользователей после обновления реестра...")
+            await monitor_all_users_once()
         else:
             monitor_logger.warning("⚠️ Парсер не нашёл ресурсов!")
             

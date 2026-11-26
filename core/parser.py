@@ -5,37 +5,65 @@ import subprocess
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 
-URL = "http://mininform.gov.by/documents/respublikanskiy-spisok-ekstremistskikh-materialov/"
+URL = "https://mininform.gov.by/ru/respublikanskiy-spisok-ekstremistskikh-materialov-ru/"
 DOWNLOAD_DIR = "downloads"
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 OUTPUT_FILE = os.path.join(DOWNLOAD_DIR, "resources.txt")
 
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; StopExtremism/2.0)"}
+TIMEOUT = aiohttp.ClientTimeout(total=90)
+
 async def fetch(url):
     """Скачивание файла или страницы."""
-    async with aiohttp.ClientSession() as session:
+    async with aiohttp.ClientSession(timeout=TIMEOUT, headers=HEADERS) as session:
         async with session.get(url) as resp:
             resp.raise_for_status()
             return await resp.read()
 
 def convert_doc_to_docx(doc_path):
-    """Конвертация .doc → .docx через LibreOffice."""
-    docx_path = os.path.splitext(doc_path)[0] + ".docx"
-    if os.path.exists(docx_path):
-        print(f"ℹ️  .docx уже существует: {docx_path}")
-        return docx_path
+    """Конвертация .doc → текст через antiword/catdoc (быстрее и надёжнее libo)."""
+    txt_path = os.path.splitext(doc_path)[0] + ".txt"
+    if os.path.exists(txt_path):
+        print(f"ℹ️  .txt уже существует: {txt_path}")
+        return txt_path
 
     try:
-        print(f"🔄 Конвертация {doc_path}...")
-        subprocess.run([
-            "soffice", "--headless", "--convert-to", "docx", doc_path, "--outdir", DOWNLOAD_DIR
-        ], check=True, capture_output=True, timeout=60)
-
-        if os.path.exists(docx_path):
-            print(f"✅ Конвертирован: {docx_path}")
-            return docx_path
+        print(f"🔄 Конвертация {doc_path} через antiword...")
+        with open(txt_path, 'wb') as out:
+            result = subprocess.run(
+                ["antiword", "-m", "UTF-8", doc_path],
+                stdout=out, stderr=subprocess.PIPE, timeout=60
+            )
+            if result.returncode == 0 and os.path.getsize(txt_path) > 0:
+                print(f"✅ Конвертирован: {txt_path}")
+                return txt_path
+            else:
+                print(f"⚠️  antiword вернул {result.returncode}, пробую catdoc...")
+                os.remove(txt_path)
+                with open(txt_path, 'w', encoding='utf-8') as out:
+                    subprocess.run(["catdoc", doc_path], stdout=out, timeout=60)
+                if os.path.getsize(txt_path) > 0:
+                    print(f"✅ Конвертирован (catdoc): {txt_path}")
+                    return txt_path
+    except subprocess.TimeoutExpired:
+        print(f"❌ Таймаут конвертации: {doc_path}")
     except Exception as e:
         print(f"❌ Ошибка конвертации: {e}")
+        if os.path.exists(txt_path):
+            os.remove(txt_path)
     return None
+
+def parse_txt(txt_path):
+    """Чтение .txt файла (антиword/catdoc)."""
+    try:
+        print(f"📖 Парсинг txt {os.path.basename(txt_path)}...")
+        with open(txt_path, 'r', encoding='utf-8', errors='replace') as f:
+            text = f.read()
+        print(f"✅ Извлечено {len(text)} символов")
+        return text
+    except Exception as e:
+        print(f"❌ Ошибка чтения txt: {e}")
+        return ""
 
 def parse_docx_fast(docx_path):
     """БЫСТРЫЙ парсинг через XML с ПОЛНОЙ склейкой."""
@@ -51,7 +79,6 @@ def parse_docx_fast(docx_path):
             xml_text = f.read()
 
         # КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: удаляем ВСЕ теги между <w:t>текст</w:t>
-        # nexta_</w:t></w:r><w:r><w:rPr>...<w:t>live → nexta_live
         xml_text = re.sub(r'</w:t>.*?<w:t[^>]*>', '', xml_text)
         
         # Извлекаем текст
@@ -138,11 +165,18 @@ async def download_and_parse():
     
     print(f"✅ Сохранён: {doc_path}")
 
-    docx_path = convert_doc_to_docx(doc_path)
-    if not docx_path:
+    # Конвертация + парсинг
+    converted_path = convert_doc_to_docx(doc_path)
+    if not converted_path:
         return
 
-    text = parse_docx_fast(docx_path)
+    # Определяем формат и парсим соответственно
+    text = ""
+    if converted_path.endswith('.txt'):
+        text = parse_txt(converted_path)
+    else:
+        text = parse_docx_fast(converted_path)
+    
     if not text:
         print("❌ Не удалось извлечь текст")
         return
@@ -184,14 +218,22 @@ async def get_banned_resources():
             
             # Парсинг
             if link.endswith(".doc"):
-                docx_path = convert_doc_to_docx(filename)
-                if docx_path:
-                    text = parse_docx_fast(docx_path)
+                converted = convert_doc_to_docx(filename)
+                if converted:
+                    if converted.endswith('.txt'):
+                        text = parse_txt(converted)
+                    else:
+                        text = parse_docx_fast(converted)
                     if text:
                         extracted = extract_telegram_resources(text)
                         resources.update(extracted)
             elif link.endswith(".docx"):
                 text = parse_docx_fast(filename)
+                if text:
+                    extracted = extract_telegram_resources(text)
+                    resources.update(extracted)
+            elif link.endswith(".txt"):
+                text = parse_txt(filename)
                 if text:
                     extracted = extract_telegram_resources(text)
                     resources.update(extracted)

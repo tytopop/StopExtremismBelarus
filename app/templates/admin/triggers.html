@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Триггеры — StopExtremism</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+        .word-list { list-style: none; margin: 16px 0; }
+        .word-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 14px; border: 1px solid #e8eaf6; border-radius: 8px; margin-bottom: 8px;
+        }
+        .word-item code { font-size: 16px; }
+        .btn-small {
+            padding: 8px 14px; font-size: 13px; width: auto; display: inline-block;
+            background: #dc3545; border: none; border-radius: 6px; color: white; cursor: pointer;
+        }
+        .add-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+        .add-row input { flex: 1; min-width: 200px; }
+        .add-row button { width: auto; min-width: 140px; }
+    </style>
+</head>
+<body>
+<div class="page-wrap">
+    <div class="card">
+        <div class="top-bar">
+            <h1>🎯 Триггер-слова</h1>
+            <a href="{{ url_for('admin.dashboard') }}">← Панель</a>
+        </div>
+
+        <div class="tip">
+            При совпадении слова в <b>исходящем сообщении</b> зарегистрированного пользователя
+            админы и менеджеры получают уведомление в Telegram.
+            Учитываются <b>склонения</b> (мандарин → мандарина, мандарином…).
+            Новые слова подхватывает worker в течение ~1 минуты.
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="{{ 'warn' if category == 'error' else 'ok' }}">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
+
+        <h2>Добавить слово</h2>
+        <form method="POST" class="add-row">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="add">
+            <input type="text" name="word" required minlength="2" maxlength="100"
+                   placeholder="например: запрещённое_слово" autocomplete="off">
+            <button type="submit" class="btn">➕ Добавить</button>
+        </form>
+
+        <h2 style="margin-top:24px;">Список ({{ triggers|length }})</h2>
+        {% if triggers %}
+        <ul class="word-list">
+            {% for t in triggers %}
+            <li class="word-item">
+                <code>{{ t.word }}</code>
+                <form method="POST" style="margin:0;" onsubmit="return confirm('Удалить «{{ t.word }}»?');">
+                    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="word_id" value="{{ t.id }}">
+                    <button type="submit" class="btn-small">🗑 Удалить</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p style="color:#666;margin-top:12px;">Пока нет триггеров — добавьте первое слово выше.</p>
+        {% endif %}
+    </div>
+</div>
+</body>
+</html>

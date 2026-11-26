@@ -13,3 +13,7 @@ downloads/
 .vscode/
 boss_session*
 УСТАНОВКА.txt
+env.ready
+.pytest_cache/
+*.bak
+venv*/

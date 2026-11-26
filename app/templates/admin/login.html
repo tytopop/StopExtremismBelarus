@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход — Панель StopExtremism</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="page-wrap">
+    <div class="card" style="max-width:400px;margin:40px auto;">
+        <h1>🔐 Панель управления</h1>
+        <p class="subtitle">Вход для администратора</p>
+
+        {% if error %}
+        <div class="warn">{{ error }}</div>
+        {% endif %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="{{ 'warn' if category == 'error' else 'ok' }}">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
+
+        <form method="POST">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="password">Пароль панели</label>
+                <input type="password" id="password" name="password" required autofocus
+                       placeholder="из ADMIN_PANEL_PASSWORD в .env">
+            </div>
+            <button type="submit" class="btn">Войти</button>
+        </form>
+
+        <div class="footer-links" style="margin-top:20px;">
+            <a href="/">← Регистрация пользователей</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

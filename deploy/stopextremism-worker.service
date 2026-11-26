@@ -1,0 +1,19 @@
+[Unit]
+Description=StopExtremism monitoring worker (registry parsing, subscription checks)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=stopextr
+Group=stopextr
+WorkingDirectory=/opt/stopextremism
+EnvironmentFile=/opt/stopextremism/.env
+ExecStart=/opt/stopextremism/venv/bin/python worker.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

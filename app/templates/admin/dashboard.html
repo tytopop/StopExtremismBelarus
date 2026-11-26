@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Панель — StopExtremism</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .nav-grid { display: grid; gap: 12px; margin-top: 20px; }
+        .nav-card {
+            display: block; padding: 18px; border-radius: 12px;
+            background: #f5f7ff; border: 2px solid #e8eaf6;
+            text-decoration: none; color: #333;
+        }
+        .nav-card:hover { border-color: #667eea; }
+        .nav-card h3 { margin-bottom: 6px; color: #667eea; }
+        .nav-card p { font-size: 13px; color: #666; margin: 0; }
+        .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+        .stat { flex: 1; min-width: 100px; background: #f0f4ff; padding: 12px; border-radius: 8px; text-align: center; }
+        .stat b { display: block; font-size: 22px; color: #667eea; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    </style>
+</head>
+<body>
+<div class="page-wrap">
+    <div class="card">
+        <div class="top-bar">
+            <h1>🛡 Панель управления</h1>
+            <a href="{{ url_for('admin.logout') }}" style="font-size:14px;">Выйти</a>
+        </div>
+
+        <div class="stats">
+            <div class="stat"><b>{{ triggers_count }}</b>триггеров</div>
+            <div class="stat"><b>{{ users_count }}</b>пользователей</div>
+            <div class="stat"><b>{{ managers_count }}</b>менеджеров</div>
+        </div>
+
+        <div class="nav-grid">
+            <a class="nav-card" href="{{ url_for('admin.triggers') }}">
+                <h3>🎯 Триггер-слова</h3>
+                <p>Добавить и удалить слова для мониторинга сообщений</p>
+            </a>
+            <a class="nav-card" href="{{ bot_url }}" target="_blank">
+                <h3>🤖 Telegram-бот</h3>
+                <p>Рассылка, менеджеры, проверки — @{{ bot_name }}</p>
+            </a>
+            <a class="nav-card" href="/">
+                <h3>📝 Регистрация</h3>
+                <p>Страница подключения пользователей</p>
+            </a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -49,3 +49,18 @@ def test_no_email_or_foreign_link_mentions():
 def test_quoted_titles_not_treated_as_usernames():
     res = extract_telegram_resources('Telegram-канал "Народный канал" признан экстремистским')
     assert "народный_канал" not in res
+
+
+def test_channel_titles_collected_next_to_telegram():
+    text = (
+        'Telegram-канал с названием "Кусь за Беларусь"\n'
+        'Кавычки "Совсем другой текст" без мессенджера'
+    )
+    res = extract_telegram_resources(text)
+    assert "title:кусь за беларусь" in res
+    assert "title:совсем другой текст" not in res
+
+
+def test_title_stopwords_skipped():
+    res = extract_telegram_resources('Telegram-канал "в мессенджере" и "Telegram"')
+    assert not any(r.startswith("title:") for r in res)

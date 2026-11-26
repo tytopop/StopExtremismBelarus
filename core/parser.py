@@ -111,6 +111,38 @@ AT_MENTION_RE = re.compile(
 # В реестре встречается форма «tg@username»
 TG_AT_RE = re.compile(r"(?i)\btg\s?@([A-Za-z][A-Za-z0-9_]{4,31})(?![A-Za-z0-9_])")
 
+# Названия каналов: большинство Telegram-записей в реестре даны только названием.
+_TITLE_STOPWORDS = {
+    "telegram", "телеграм", "телеграмм", "мессенджер", "мессенджере",
+    "мессенджера", "мессенджеры", "канал", "канала", "канале", "каналы",
+    "каналов", "чат", "чаты", "чата", "чате", "чатов", "группа", "группы",
+    "группе", "групп", "бот", "в", "на", "с", "и", "а", "по", "к", "о", "об",
+    "из", "от", "до", "для", "при", "за", "у", "во", "со", "the",
+}
+
+
+def normalize_title(value: str) -> str:
+    """Нормализует название канала для точного сравнения."""
+    value = value.lower().replace("ё", "е")
+    value = re.sub(r"[^\w\s]", " ", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _extract_titles(text: str) -> set:
+    """Названия каналов в кавычках из строк, где упомянут Telegram."""
+    titles = set()
+    for line in text.split("\n"):
+        if not re.search(r"(?i)telegram|телеграм", line):
+            continue
+        for raw in re.findall(r'["«]([^"»]{4,90})["»]', line):
+            norm = normalize_title(raw)
+            if not (6 <= len(norm) <= 90) or not re.search(r"[а-яa-z]", norm):
+                continue
+            if all(word in _TITLE_STOPWORDS for word in norm.split()):
+                continue
+            titles.add(f"title:{norm}")
+    return titles
+
 
 def extract_telegram_resources(text: str) -> set:
     """Извлекает Telegram-ресурсы: username из ссылок и @, плюс числовые ID."""
@@ -133,6 +165,11 @@ def extract_telegram_resources(text: str) -> set:
     id_matches = re.findall(r'(?:идентификатор|identificator|ID)[^\d]{0,50}(\d{10,})', text, re.IGNORECASE)
     print(f"   🆔 ID: {len(set(id_matches))}")
     resources.update([f"id_{i}" for i in id_matches])
+
+    # 4. Названия каналов (сверяются с title канала, когда username нет)
+    titles = _extract_titles(text)
+    print(f"   📝 Названий каналов: {len(titles)}")
+    resources.update(titles)
 
     # Финальная фильтрация
     resources = {

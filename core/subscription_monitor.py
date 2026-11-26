@@ -7,6 +7,7 @@ from core.telethon_pool import disconnect_user, get_user_client, is_keep_alive
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup
 from db.database import get_all_users
 from core.banned_resources import get_banned_set
+from core.parser import normalize_title
 from utils.logger import monitor_logger
 import asyncio
 import os
@@ -83,6 +84,20 @@ def _match_entity_against_banned(entity, banned_set: set) -> dict | None:
             'id': entity_id,
             'username': username,
         }
+
+    # Названия из реестра: только достаточно специфичные, чтобы не ловить
+    # обычные слова вроде «Партизаны».
+    title_norm = normalize_title(title) if title else ""
+    if title_norm and f"title:{title_norm}" in banned_set:
+        words = title_norm.split()
+        if len(title_norm) >= 12 or (len(title_norm) >= 8 and len(words) >= 2):
+            return {
+                'name': f"«{title}»",
+                'type': 'title',
+                'title': title,
+                'id': entity_id,
+                'username': username,
+            }
 
     return None
 

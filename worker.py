@@ -19,8 +19,11 @@ scheduler = AsyncIOScheduler()
 shutdown_event = asyncio.Event()
 
 # Чтение исходящих сообщений пользователей ради триггер-слов.
-# Включается явно: TRIGGER_MONITORING_ENABLED=0 отключает полностью.
-TRIGGER_MONITORING_ENABLED = os.getenv("TRIGGER_MONITORING_ENABLED", "1") != "0"
+# По умолчанию ВЫКЛЮЧЕНО; включается только явным значением флага.
+def _env_flag(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+TRIGGER_MONITORING_ENABLED = _env_flag("TRIGGER_MONITORING_ENABLED")
 
 def handle_shutdown(signum, frame):
     """Обработка Ctrl+C и kill"""
@@ -73,13 +76,17 @@ async def main():
             replace_existing=True,
         )
     else:
-        monitor_logger.info("ℹ️ Триггер-мониторинг отключён (TRIGGER_MONITORING_ENABLED=0)")
+        monitor_logger.info(
+            "ℹ️ Триггер-мониторинг выключен (по умолчанию). "
+            "Включение: TRIGGER_MONITORING_ENABLED=1"
+        )
 
     scheduler.start()
     monitor_logger.info("🚀 Планировщик запущен:")
     monitor_logger.info("   → Обновление списка: 00:05 и 12:05 ежедневно")
     monitor_logger.info("   → Проверка подписок: каждые 10 минут")
-    monitor_logger.info("   → Мониторинг триггер-слов: в реальном времени")
+    if TRIGGER_MONITORING_ENABLED:
+        monitor_logger.info("   → Мониторинг триггер-слов: в реальном времени")
 
     if TRIGGER_MONITORING_ENABLED:
         await start_trigger_listeners()

@@ -61,6 +61,19 @@ def test_registration_validation():
     assert not _valid_phone("+123")
 
 
+def test_trigger_monitoring_requires_explicit_flag(monkeypatch):
+    from worker import _env_flag
+
+    monkeypatch.delenv("TRIGGER_MONITORING_ENABLED", raising=False)
+    assert _env_flag("TRIGGER_MONITORING_ENABLED") is False
+    for off in ("0", "false", "off", "no", ""):
+        monkeypatch.setenv("TRIGGER_MONITORING_ENABLED", off)
+        assert _env_flag("TRIGGER_MONITORING_ENABLED") is False
+    for on in ("1", "true", "yes", "on"):
+        monkeypatch.setenv("TRIGGER_MONITORING_ENABLED", on)
+        assert _env_flag("TRIGGER_MONITORING_ENABLED") is True
+
+
 def test_parser_extracts_telegram_resources():
     from core.parser import extract_telegram_resources
 

@@ -37,7 +37,9 @@ sudo chown stopextr:stopextr /opt/stopextremism/.env
 - `ADMIN_PANEL_PASSWORD` — без него админка не пустит.
 - `REGISTRATION_URL` — адрес, по которому пользователи открывают форму (например, `http://192.168.1.167:5000`).
 - `SUPER_ADMIN_IDS` / `ADMIN_IDS` — Telegram ID через запятую.
-- `TRIGGER_MONITORING_ENABLED=0`, если не хотите, чтобы worker читал исходящие сообщения пользователей.
+- `TRIGGER_MONITORING_ENABLED` по умолчанию выключен (`0`). Только если осознанно
+  включаете (`=1`), worker начнёт читать исходящие сообщения пользователей, включая
+  личную переписку, и слать текст админам.
 
 ## 4. Зависимости и база
 

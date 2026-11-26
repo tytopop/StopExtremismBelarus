@@ -35,7 +35,7 @@ sudo chown stopextr:stopextr /opt/stopextremism/.env
 
 - `SECRET_KEY` — Fernet-ключ. Менять после регистрации людей **нельзя**: перестанут расшифровываться сессии, api_hash и телефоны.
 - `ADMIN_PANEL_PASSWORD` — без него админка не пустит.
-- `REGISTRATION_URL` — адрес, по которому пользователи открывают форму (например, `http://192.168.1.167:5000`).
+- `REGISTRATION_URL` — публичный адрес формы регистрации (`https://stopextremism.13.140.153.27.sslip.io`).
 - `SUPER_ADMIN_IDS` / `ADMIN_IDS` — Telegram ID через запятую.
 - `TRIGGER_MONITORING_ENABLED` по умолчанию выключен (`0`). Только если осознанно
   включаете (`=1`), worker начнёт читать исходящие сообщения пользователей, включая
@@ -63,9 +63,12 @@ systemctl status stopextremism-web --no-pager
 
 ## 6. Доступ и TLS
 
-- Форма регистрации отправляет `api_hash` и сессию Telegram. Пока панель доступна только в локальной сети (`192.168.1.167:5000`) — это допустимо.
-- Если нужен доступ из интернета — ставьте reverse-proxy с HTTPS (Caddy/nginx) и только после этого открывайте порт. `SESSION_COOKIE_SECURE` включите в `app.py`, когда появится TLS.
-- `/admin/` не публикуйте без HTTPS.
+- Форма регистрации отправляет `api_hash` и сессию Telegram, поэтому наружу она отдаётся только по HTTPS.
+- Схема: Flask слушает `127.0.0.1:5000`/`0.0.0.0:5000`, порт 5000 закрыт в ufw; nginx проксирует
+  `https://stopextremism.13.140.153.27.sslip.io` → `127.0.0.1:5000`, сертификат Let's Encrypt
+  выпускается и продлевается certbot (`/etc/nginx/sites-available/stopextremism.sslip`).
+- `SESSION_COOKIE_SECURE` включён по умолчанию; для локального http-запуска выставьте `0`.
+- `/admin/` доступен только по HTTPS.
 
 ## 7. Обновление
 

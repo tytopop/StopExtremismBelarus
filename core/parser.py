@@ -93,44 +93,52 @@ def parse_docx_fast(docx_path):
         print(f"❌ Ошибка парсинга XML: {e}")
         return ""
 
+# Служебные пути t.me, которые не являются username канала.
+_TME_RESERVED = {
+    "s", "joinchat", "addstickers", "share", "proxy", "iv", "socks",
+    "setlanguage", "login", "confirmphone", "boost", "contact",
+}
+
+# t.me/<name>, допускаем отсутствие схемы и одну косую после https:
+TME_LINK_RE = re.compile(
+    r"(?i)(?:https?:/{0,2})?(?:www\.)?(?:t|telegram)\.me/([A-Za-z0-9_]{3,32})"
+)
+TME_S_LINK_RE = re.compile(r"(?i)(?:t|telegram)\.me/s/([A-Za-z0-9_]{3,32})")
+# @username: начальная буква, 5–32 символа; не часть e-mail или чужой ссылки (tiktok.com/@...)
+AT_MENTION_RE = re.compile(
+    r"(?<![A-Za-z0-9_@.\-/])@([A-Za-z][A-Za-z0-9_]{4,31})(?![A-Za-z0-9_])"
+)
+# В реестре встречается форма «tg@username»
+TG_AT_RE = re.compile(r"(?i)\btg\s?@([A-Za-z][A-Za-z0-9_]{4,31})(?![A-Za-z0-9_])")
+
+
 def extract_telegram_resources(text: str) -> set:
-    """Извлекает Telegram-ресурсы."""
+    """Извлекает Telegram-ресурсы: username из ссылок и @, плюс числовые ID."""
     print("🔍 Поиск Telegram-ресурсов...")
     resources = set()
 
-    # 1. ПРЯМЫЕ ССЫЛКИ t.me
-    links = re.findall(r'https?://t\.me/([a-zA-Z0-9_]+)', text, re.IGNORECASE)
-    print(f"   🔗 Прямых ссылок: {len(set(links))}")
-    resources.update([l.lower() for l in links])
+    # 1. Ссылки t.me / telegram.me (в т.ч. без схемы, https:/, t.me/s/, t.me/name/123)
+    links = set(TME_S_LINK_RE.findall(text)) | set(TME_LINK_RE.findall(text))
+    links = {l.lower() for l in links if l.lower() not in _TME_RESERVED}
+    resources.update(links)
+    print(f"   🔗 Из ссылок: {len(links)}")
 
-    # 2. @USERNAME рядом с Telegram
-    telegram_sections = re.findall(r'.{0,100}[Tt]elegram.{0,100}', text)
-    for section in telegram_sections:
-        users = re.findall(r'@([a-zA-Z0-9_]{5,})', section)
-        resources.update([u.lower() for u in users])
-    
-    print(f"   @ Usernames: {len(set([r for r in resources if not r.startswith('id_')]))}")
+    # 2. @username по всему тексту: в реестре они часто в строках без слова «telegram»
+    mentions = {u.lower() for u in AT_MENTION_RE.findall(text)}
+    mentions.update(u.lower() for u in TG_AT_RE.findall(text))
+    print(f"   @ Usernames: {len(mentions)}")
+    resources.update(mentions)
 
     # 3. ID с контекстом
     id_matches = re.findall(r'(?:идентификатор|identificator|ID)[^\d]{0,50}(\d{10,})', text, re.IGNORECASE)
     print(f"   🆔 ID: {len(set(id_matches))}")
     resources.update([f"id_{i}" for i in id_matches])
 
-    # 4. НАЗВАНИЯ КАНАЛОВ в кавычках
-    lines_with_telegram = [line for line in text.split('\n') if 'elegram' in line.lower()]
-    for line in lines_with_telegram:
-        names = re.findall(r'["«]([А-ЯЁA-Z][^"»]{3,40})["»]', line)
-        for name in names:
-            if not re.search(r'[\d._/\\]', name):
-                clean = re.sub(r'[^\wА-Яа-яЁё\s]', '', name).strip().lower().replace(' ', '_')
-                if len(clean) >= 4 and clean not in ['telegram', 'канал', 'группа', 'чат', 'бот']:
-                    resources.add(clean)
-
     # Финальная фильтрация
     resources = {
         r.lower().strip() 
         for r in resources 
-        if r and len(r) >= 4 
+        if r and len(r) >= 3 
         and not re.match(r'^\d+$', r)
         and not r.endswith(('_mp_3', '_mp_4', '_flv', '_wmv'))
     }

@@ -9,7 +9,11 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from core.banned_resources import update_banned_cache
 from core.subscription_monitor import monitor_all_users_once
-from core.trigger_monitor import start_trigger_listeners, stop_all_trigger_listeners
+from core.trigger_monitor import (
+    enable_owner,
+    start_trigger_listeners,
+    stop_all_trigger_listeners,
+)
 from db.database import init_db
 from utils.logger import monitor_logger
 import signal
@@ -63,6 +67,7 @@ async def main():
     )
 
     if TRIGGER_MONITORING_ENABLED:
+        enable_owner()
         monitor_logger.warning(
             "⚠️ Триггер-мониторинг читает исходящие сообщения пользователей "
             "(включая личную переписку). Отключение: TRIGGER_MONITORING_ENABLED=0"

@@ -2,6 +2,7 @@
 """
 Telegram бот для управления и мониторинга системы StopExtremism
 """
+import html
 import os
 from datetime import datetime
 from dotenv import load_dotenv
@@ -32,6 +33,8 @@ from core.banned_resources import get_banned_set
 from core.roles import (
     is_admin,
     is_super_admin,
+    ALERT_BANNED,
+    ALERT_TRIGGER,
     ALERT_TYPES,
     get_super_admin_ids,
     get_admin_ids,
@@ -46,6 +49,9 @@ load_dotenv()
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 REGISTRATION_URL = os.getenv('REGISTRATION_URL', 'http://127.0.0.1:5000').rstrip('/')
 TELEGRAM_BOT_NAME = os.getenv('TELEGRAM_BOT_NAME', 'StopExtremismBot').lstrip('@')
+
+# Эти типы доставляются главному админу всегда, независимо от переключателей
+ALWAYS_ON_ALERTS = {ALERT_TRIGGER, ALERT_BANNED}
 
 
 def get_registration_url(user_id: int | None = None) -> str:
@@ -157,6 +163,7 @@ def main_keyboard(
 
     if is_super:
         keyboard.append([
+            InlineKeyboardButton("👥 Пользователи", callback_data="show_users"),
             InlineKeyboardButton("🔔 Мои оповещения", callback_data="super_alerts_menu"),
         ])
     if is_admin_user:
@@ -512,6 +519,72 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+async def _admin_users_text() -> str:
+    from core.subscription_monitor import load_violations
+
+    users = sorted(
+        await get_all_users(),
+        key=lambda u: (not u.get('session_data'), u['user_id']),
+    )
+    violations = load_violations()
+
+    lines = ["👥 <b>Пользователи бота</b>", ""]
+    total = len(users)
+    registered = 0
+    flagged = 0
+    shown = 0
+    for u in users:
+        uid = u['user_id']
+        record = violations.get(str(uid)) or {}
+        keys = record.get('violations', []) if isinstance(record, dict) else record
+        if u.get('session_data'):
+            registered += 1
+        if keys:
+            flagged += 1
+        if shown >= 40:
+            continue
+        shown += 1
+        status = "✅" if u.get('session_data') else "▫️"
+        lines.append(f"{status} <code>{uid}</code>")
+        if keys:
+            labels = []
+            for key in keys[:3]:
+                kind, _, value = str(key).partition(':')
+                value = html.escape(value[:40])
+                if kind == 'username':
+                    labels.append(f"@{value}")
+                elif kind == 'id':
+                    labels.append(f"ID {value}")
+                else:
+                    labels.append(value)
+            more = f" +{len(keys) - 3}" if len(keys) > 3 else ""
+            lines.append(f"   ⚠️ {', '.join(labels)}{more}")
+
+    lines.insert(
+        2,
+        f"Всего: <b>{total}</b> · с регистрацией: <b>{registered}</b> · "
+        f"с нарушениями: <b>{flagged}</b>",
+    )
+    if total > shown:
+        lines.append(f"\n<i>Показаны первые {shown} из {total}.</i>")
+    return "\n".join(lines)
+
+
+async def show_users_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    if not is_super_admin(query.from_user.id):
+        await query.answer("Только для главного администратора", show_alert=True)
+        return
+    await query.answer()
+
+    keyboard = [[InlineKeyboardButton("🔙 Назад", callback_data="back_to_start")]]
+    await query.edit_message_text(
+        await _admin_users_text(),
+        parse_mode='HTML',
+        reply_markup=InlineKeyboardMarkup(keyboard),
+    )
+
+
 async def show_help_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -803,6 +876,13 @@ async def super_alerts_menu_callback(update: Update, context: ContextTypes.DEFAU
     lines = []
     keyboard = []
     for atype, label in ALERT_TYPES.items():
+        if atype in ALWAYS_ON_ALERTS:
+            lines.append(f"✅ {label} — всегда включено")
+            keyboard.append([InlineKeyboardButton(
+                f"✅ {label} (всегда)",
+                callback_data="super_alerts_menu",
+            )])
+            continue
         on = "✅" if prefs.get(atype) else "❌"
         lines.append(f"{on} {label}")
         keyboard.append([InlineKeyboardButton(
@@ -812,7 +892,8 @@ async def super_alerts_menu_callback(update: Update, context: ContextTypes.DEFAU
 
     message = (
         "🔔 <b>Мои оповещения</b>\n\n"
-        "Включайте только нужные типы — по умолчанию всё выключено.\n\n"
+        "Триггеры и запрещённые подписки приходят всегда.\n"
+        "Остальные типы включайте по необходимости.\n\n"
         + "\n".join(lines)
     )
     keyboard.append([InlineKeyboardButton("🔙 Назад", callback_data="back_to_start")])
@@ -827,6 +908,9 @@ async def super_pref_toggle_callback(update: Update, context: ContextTypes.DEFAU
         return
     atype = query.data.replace("super_pref_", "")
     if atype not in ALERT_TYPES:
+        return
+    if atype in ALWAYS_ON_ALERTS:
+        await query.answer("Этот тип включён всегда")
         return
     current = await get_all_super_admin_prefs(query.from_user.id)
     await set_super_admin_pref(query.from_user.id, atype, not current.get(atype))
@@ -1186,6 +1270,7 @@ def main():
     application.add_handler(CallbackQueryHandler(check_now_callback, pattern="^check_now$"))
     application.add_handler(CallbackQueryHandler(check_extended_callback, pattern="^check_extended$"))
     application.add_handler(CallbackQueryHandler(show_stats_callback, pattern="^show_stats$"))
+    application.add_handler(CallbackQueryHandler(show_users_callback, pattern="^show_users$"))
     application.add_handler(CallbackQueryHandler(show_help_callback, pattern="^show_help$"))
     application.add_handler(CallbackQueryHandler(show_settings_callback, pattern="^show_settings$"))
     application.add_handler(CallbackQueryHandler(update_db_callback, pattern="^update_db$"))

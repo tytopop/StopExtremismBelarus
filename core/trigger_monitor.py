@@ -31,6 +31,15 @@ TRIGGERS_CACHE_TTL = 60
 _recent_alerts: dict[tuple[int, int], float] = {}
 ALERT_DEDUP_SECONDS = 120
 
+_owner_enabled = False
+
+
+def enable_owner() -> None:
+    """Слушатели живут только в процессе worker: одну Telethon-сессию
+    нельзя одновременно держать в боте и worker."""
+    global _owner_enabled
+    _owner_enabled = True
+
 
 async def _load_triggers() -> list[str]:
     global _triggers_cache, _triggers_cache_time
@@ -302,6 +311,9 @@ async def detach_user_listener(user_id: int):
 
 
 async def start_trigger_listeners():
+    if not _owner_enabled:
+        return
+
     users = await get_registered_users()
     triggers = await get_all_trigger_words()
 
@@ -329,6 +341,8 @@ async def start_trigger_listeners():
 
 
 async def refresh_trigger_listeners():
+    if not _owner_enabled:
+        return
     await start_trigger_listeners()
 
 

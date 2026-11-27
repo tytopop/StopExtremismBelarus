@@ -7,6 +7,7 @@ from telegram import Bot
 
 from core.roles import (
     ALERT_TYPES,
+    ALERT_BANNED,
     ALERT_TRIGGER,
     get_super_admin_ids,
     get_admin_ids,
@@ -26,7 +27,8 @@ async def get_recipients_for_alert(alert_type: str) -> set[int]:
     Кому отправить оповещение данного типа:
     - менеджеры с делегированием от админа;
     - обычные админы (все типы, кроме главного — у него свои настройки);
-    - главный админ — только если включил у себя.
+    - главный админ — триггеры и запрещённые подписки всегда,
+      остальное — только если включил у себя.
     """
     if alert_type not in ALERT_TYPES:
         return set()
@@ -43,9 +45,12 @@ async def get_recipients_for_alert(alert_type: str) -> set[int]:
         if aid not in super_ids:
             recipients.add(aid)
 
-    # Главный админ — по настройкам; триггеры всегда (критичные оповещения)
+    # Главный админ — по настройкам; триггеры и запрещённые подписки
+    # всегда (критичные оповещения)
     for sid in super_ids:
-        if alert_type == ALERT_TRIGGER or await get_super_admin_pref(sid, alert_type):
+        if alert_type in (ALERT_TRIGGER, ALERT_BANNED) or await get_super_admin_pref(
+            sid, alert_type
+        ):
             recipients.add(sid)
 
     return recipients

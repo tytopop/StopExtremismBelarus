@@ -30,3 +30,15 @@ def test_username_match_has_priority_over_title():
         _entity("Кусь за Беларусь", username="Some_Channel"), banned
     )
     assert match["type"] == "username"
+
+
+def test_channel_id_with_bot_api_prefix_matches():
+    entity = SimpleNamespace(title="X", username=None, id=1437388631, broadcast=True)
+    match = _match_entity_against_banned(entity, {"id_1001437388631"})
+    assert match is not None
+    assert match["type"] == "id"
+
+
+def test_group_id_is_not_mistaken_for_channel_id():
+    chat = SimpleNamespace(title="X", username=None, id=1437388631)
+    assert _match_entity_against_banned(chat, {"id_1001437388631"}) is None

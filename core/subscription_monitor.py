@@ -76,7 +76,10 @@ def _match_entity_against_banned(entity, banned_set: set) -> dict | None:
             'username': username,
         }
 
-    if f"id_{entity_id}" in banned_set:
+    # Каналы: в реестре ID записан как в Bot API — с префиксом «100»
+    # (1001437388631), а Telethon отдаёт только внутренний id (1437388631).
+    is_channel = bool(getattr(entity, 'broadcast', None) or getattr(entity, 'megagroup', None))
+    if f"id_{entity_id}" in banned_set or (is_channel and f"id_100{entity_id}" in banned_set):
         return {
             'name': f"ID: {entity_id}",
             'type': 'id',

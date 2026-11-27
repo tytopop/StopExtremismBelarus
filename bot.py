@@ -472,9 +472,9 @@ async def show_stats_callback(update: Update, context: ContextTypes.DEFAULT_TYPE
 async def _admin_stats_text() -> str:
     diagnostics = await run_diagnostics()
     resources = get_banned_set()
-    usernames = [r for r in resources if not r.startswith('id_') and len(r) < 20]
+    usernames = [r for r in resources if not r.startswith(('id_', 'title:'))]
     ids = [r for r in resources if r.startswith('id_')]
-    names = [r for r in resources if r not in usernames and r not in ids]
+    names = [r for r in resources if r.startswith('title:')]
     return f"""
 📊 <b>Подробная статистика</b>
 

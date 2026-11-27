@@ -111,6 +111,30 @@ AT_MENTION_RE = re.compile(
 # В реестре встречается форма «tg@username»
 TG_AT_RE = re.compile(r"(?i)\btg\s?@([A-Za-z][A-Za-z0-9_]{4,31})(?![A-Za-z0-9_])")
 
+# «Telegram» в реестре часто набран смесью кириллицы и латиницы: Тelegram, Теlegram.
+TELEGRAM_WORD_RE = re.compile(r"(?i)(?:[tт][eе][l][eе][g][r][aа][m]|телеграм)")
+
+# Другие площадки: их @имена и ID к Telegram-подпискам не относятся.
+OTHER_PLATFORM_RE = re.compile(
+    r"(?i)youtube|ютуб|instagram|инстаграм|tik[- ]?tok|тик[- ]?ток|вконтакте"
+    r"|\bvk\.|facebook|фейсбук|twitter|твиттер|одноклассник|\bok\.ru"
+    r"|интернет-ресурс|интернет-страниц|интернет-сайт|сайт"
+)
+
+URL_RE = re.compile(r"(?i)(?:https?:/{0,2})?(?:www\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}\S*")
+
+# ID только из фразы про идентификатор: иначе из «t.me/belsat/111040»
+# в базу попадёт номер поста. Граница проверяется по латинице: в реестре
+# бывает «цифр1421894647» без пробела, а «minsk028448» — часть username.
+TG_ID_RE = re.compile(
+    r"(?i)(?:\bидентификатор|\bID)[^\d]{0,60}"
+    r"(?<![A-Za-z0-9_])(\d{6,})(?![A-Za-z0-9_])"
+)
+# Прямая запись вида «ID1470867996».
+TG_ID_DIRECT_RE = re.compile(r"(?i)\bID\s*(\d{6,})(?![A-Za-z0-9_])")
+# Приватные ссылки t.me/c/<id> (иногда «c» набрана кириллицей).
+TME_PRIVATE_ID_RE = re.compile(r"(?i)t\.me/[cс]/(\d{6,})")
+
 # Названия каналов: большинство Telegram-записей в реестре даны только названием.
 _TITLE_STOPWORDS = {
     "telegram", "телеграм", "телеграмм", "мессенджер", "мессенджере",
@@ -128,48 +152,85 @@ def normalize_title(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
-def _extract_titles(text: str) -> set:
-    """Названия каналов в кавычках из строк, где упомянут Telegram."""
+def _extract_titles(clause: str) -> set:
+    """Названия каналов в кавычках из фрагмента текста про Telegram."""
     titles = set()
-    for line in text.split("\n"):
-        if not re.search(r"(?i)telegram|телеграм", line):
+    for raw in re.findall(r'["«“]([^"»”]{4,90})["»”]', clause):
+        norm = normalize_title(raw)
+        if not (6 <= len(norm) <= 90) or not re.search(r"[а-яa-z]", norm):
             continue
-        for raw in re.findall(r'["«]([^"»]{4,90})["»]', line):
-            norm = normalize_title(raw)
-            if not (6 <= len(norm) <= 90) or not re.search(r"[а-яa-z]", norm):
-                continue
-            if all(word in _TITLE_STOPWORDS for word in norm.split()):
-                continue
-            titles.add(f"title:{norm}")
+        if all(word in _TITLE_STOPWORDS for word in norm.split()):
+            continue
+        titles.add(f"title:{norm}")
     return titles
 
 
+# Колонки таблицы antiword: |краткий вид|описание ресурса|решение суда|.
+_COL1 = slice(1, 25)
+_COL2 = slice(26, -30)
+
+
+def _table_cells(text: str) -> list[str] | None:
+    """Ячейки описания ресурса из табличного вывода antiword.
+
+    antiword печатает строку таблицы как |колонка1|колонка2|колонка3| и переносит
+    текст ячеек на следующие строки. Названия каналов почти всегда длиннее
+    колонки, поэтому без склейки кавычка закрывается где-то в другой строке и
+    ресурс теряется.
+    """
+    table_lines = [line for line in text.split("\n") if line.startswith("|")]
+    if len(table_lines) < 10 or any(len(line) < 56 for line in table_lines):
+        return None
+
+    cells: list[str] = []
+    current: list[str] | None = None
+    for line in table_lines:
+        kind = line[_COL1].strip()
+        description = line[_COL2].strip()
+        if kind:
+            if current:
+                cells.append(" ".join(current))
+            current = [description] if description else []
+        elif current is not None and description:
+            current.append(description)
+    if current:
+        cells.append(" ".join(current))
+    return cells
+
+
 def extract_telegram_resources(text: str) -> set:
-    """Извлекает Telegram-ресурсы: username из ссылок и @, плюс числовые ID."""
+    """Извлекает Telegram-ресурсы: username из ссылок и @, числовые ID, названия."""
     print("🔍 Поиск Telegram-ресурсов...")
     resources = set()
 
-    # 1. Ссылки t.me / telegram.me (в т.ч. без схемы, https:/, t.me/s/, t.me/name/123)
-    links = set(TME_S_LINK_RE.findall(text)) | set(TME_LINK_RE.findall(text))
-    links = {l.lower() for l in links if l.lower() not in _TME_RESERVED}
-    resources.update(links)
-    print(f"   🔗 Из ссылок: {len(links)}")
+    cells = _table_cells(text)
+    if cells is None:
+        cells = text.split("\n")
 
-    # 2. @username по всему тексту: в реестре они часто в строках без слова «telegram»
-    mentions = {u.lower() for u in AT_MENTION_RE.findall(text)}
-    mentions.update(u.lower() for u in TG_AT_RE.findall(text))
-    print(f"   @ Usernames: {len(mentions)}")
-    resources.update(mentions)
+    for cell in cells:
+        for link in set(TME_S_LINK_RE.findall(cell)) | set(TME_LINK_RE.findall(cell)):
+            if link.lower() not in _TME_RESERVED:
+                resources.add(link.lower())
+        resources.update(f"id_{i}" for i in TME_PRIVATE_ID_RE.findall(cell))
 
-    # 3. ID с контекстом
-    id_matches = re.findall(r'(?:идентификатор|identificator|ID)[^\d]{0,50}(\d{10,})', text, re.IGNORECASE)
-    print(f"   🆔 ID: {len(set(id_matches))}")
-    resources.update([f"id_{i}" for i in id_matches])
+        # Ячейка перечисляет аккаунты разных площадок через «;». Telegram-режим
+        # включается упоминанием мессенджера или ссылкой t.me и выключается,
+        # когда начинается другая площадка (Instagram, YouTube, сайт и т.п.).
+        telegram_context = False
+        for clause in cell.split(";"):
+            if TELEGRAM_WORD_RE.search(clause) or TME_LINK_RE.search(clause):
+                telegram_context = True
+            elif OTHER_PLATFORM_RE.search(clause):
+                telegram_context = False
+            if not telegram_context:
+                continue
 
-    # 4. Названия каналов (сверяются с title канала, когда username нет)
-    titles = _extract_titles(text)
-    print(f"   📝 Названий каналов: {len(titles)}")
-    resources.update(titles)
+            mentions = AT_MENTION_RE.findall(clause) + TG_AT_RE.findall(clause)
+            resources.update(u.lower() for u in mentions)
+            clean = URL_RE.sub(" ", clause)
+            resources.update(f"id_{i}" for i in TG_ID_RE.findall(clean))
+            resources.update(f"id_{i}" for i in TG_ID_DIRECT_RE.findall(clean))
+            resources.update(_extract_titles(clause))
 
     # Финальная фильтрация
     resources = {
@@ -180,6 +241,12 @@ def extract_telegram_resources(text: str) -> set:
         and not r.endswith(('_mp_3', '_mp_4', '_flv', '_wmv'))
     }
 
+    usernames = {r for r in resources if not r.startswith(("id_", "title:"))}
+    ids = {r for r in resources if r.startswith("id_")}
+    titles = {r for r in resources if r.startswith("title:")}
+    print(f"   👤 Usernames: {len(usernames)}")
+    print(f"   🆔 ID: {len(ids)}")
+    print(f"   📝 Названий каналов: {len(titles)}")
     print(f"✅ Найдено уникальных ресурсов: {len(resources)}")
     return resources
 
